@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\Estimation;
 use App\Repositories\TaskRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
 class TaskController extends Controller
 {
@@ -136,5 +138,70 @@ class TaskController extends Controller
             'success' => true,
             'message' => 'Tâche supprimée avec succès.'
         ], 200);
+    }
+
+    /**
+     * Estimer l'effort d'une tâche via l'API FastAPI
+     */
+    public function estimate(Project $project, Task $task): JsonResponse
+    {
+        // 1. Vérifier l'autorisation
+        if ($project->user_id !== auth()->id()) {
+            return response()->json(['message' => 'Non autorisé.'], 403);
+        }
+
+        // 2. Vérifier que la tâche appartient au projet
+        if ($task->project_id !== $project->id) {
+            return response()->json(['message' => 'Tâche non trouvée dans ce projet.'], 404);
+        }
+
+        try {
+            // 3. Appeler l'API FastAPI avec les 8 features
+            // Note: On utilise des valeurs par défaut car les colonnes spécifiques
+            // au dataset Desharnais n'existent pas encore dans la table tasks
+            $response = Http::timeout(10)->post('http://localhost:8000/predict', [
+                'TeamExp' => 2,
+                'ManagerExp' => 3,
+                'Transactions' => 250,
+                'Entities' => 120,
+                'Length' => 12,
+                'PointsNonAdjust' => 305,
+                'Adjustment' => 34,
+                'PointsAjust' => 302,
+            ]);
+
+            // 4. Vérifier la réponse
+            if ($response->successful()) {
+                $data = $response->json();
+                
+                // 5. Sauvegarder l'estimation en base de données
+                $estimation = Estimation::create([
+                    'task_id' => $task->id,
+                    'predicted_effort' => $data['predicted_effort_hours'],
+                    'confidence_score' => 0.85,
+                    'model_used' => $data['model_used'],
+                ]);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Estimation réussie.',
+                    'estimation' => $estimation,
+                    'model_used' => $data['model_used'],
+                ], 200);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur API IA',
+                'details' => $response->body()
+            ], 500);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Service IA indisponible',
+                'error' => $e->getMessage()
+            ], 503);
+        }
     }
 }
