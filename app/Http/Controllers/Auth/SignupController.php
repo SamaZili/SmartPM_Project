@@ -4,19 +4,23 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\SignupRequest;
-use App\Models\User;
+use App\Repositories\Auth\UserRepository;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Hash;
 
 class SignupController extends Controller
 {
+    protected $userRepository;
+
+    // Injection du Repository
+    public function __construct(UserRepository $userRepository)
+    {
+        $this->userRepository = $userRepository;
+    }
+
     public function signup(SignupRequest $request): JsonResponse
     {
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-        ]);
+        // On utilise le Repository au lieu du Model directement
+        $user = $this->userRepository->create($request->validated());
 
         $token = $user->createToken('auth_token')->plainTextToken;
 

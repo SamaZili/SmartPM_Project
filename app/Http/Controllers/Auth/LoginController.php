@@ -4,17 +4,25 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
-use App\Models\User;
+use App\Repositories\Auth\UserRepository;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Hash;
 
 class LoginController extends Controller
 {
+    protected $userRepository;
+
+    // Injection du Repository
+    public function __construct(UserRepository $userRepository)
+    {
+        $this->userRepository = $userRepository;
+    }
+
     public function login(LoginRequest $request): JsonResponse
     {
-        $user = User::where('email', $request->email)->first();
+        // On utilise le Repository au lieu du Model directement
+        $user = $this->userRepository->findByEmail($request->email);
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (!$user || !password_verify($request->password, $user->password)) {
             return response()->json(['message' => 'Email ou mot de passe incorrect.'], 401);
         }
 
