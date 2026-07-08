@@ -1,36 +1,26 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\SignupController;
+use App\Http\Controllers\Auth\ForgetPasswordController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\TaskController;
 
-// ============================================
-// ROUTES PUBLIQUES (sans authentification)
-// ============================================
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+// Routes Publiques (Authentification)
+Route::prefix('auth')->group(function () {
+    Route::post('/signup', [SignupController::class, 'signup']);
+    Route::post('/login', [LoginController::class, 'login']);
+    Route::post('/forget-password', [ForgetPasswordController::class, 'sendResetLink']);
+});
 
-// ============================================
-// ROUTES PROTÉGÉES (nécessitent un token Bearer)
-// ============================================
+// Routes Protégées (Nécessite un token)
 Route::middleware('auth:sanctum')->group(function () {
+    Route::post('/logout', [LoginController::class, 'logout']);
     
-    // Déconnexion
-    Route::post('/logout', [AuthController::class, 'logout']);
-    
-    // Profil utilisateur
-    Route::get('/user', function () {
-        return auth()->user();
-    });
-    
-    // Gestion des projets (CRUD complet)
     Route::apiResource('projects', ProjectController::class);
+    Route::apiResource('projects.tasks', TaskController::class);
     
-    // Gestion des tâches (nested dans les projets)
-    Route::get('projects/{project}/tasks', [TaskController::class, 'index']);
-    Route::post('projects/{project}/tasks', [TaskController::class, 'store']);
-    Route::get('projects/{project}/tasks/{task}', [TaskController::class, 'show']);
-    Route::put('projects/{project}/tasks/{task}', [TaskController::class, 'update']);
-    Route::delete('projects/{project}/tasks/{task}', [TaskController::class, 'destroy']);
+    // Route pour l'IA (à ajouter plus tard)
+    // Route::post('projects/{project}/tasks/{task}/estimate', [TaskController::class, 'estimate']);
 });

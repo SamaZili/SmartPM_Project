@@ -5,100 +5,136 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Project;
 use App\Models\Task;
-use Illuminate\Http\Request;
+use App\Repositories\TaskRepository;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class TaskController extends Controller
 {
-    // Liste toutes les tâches d'un projet
+    protected $taskRepository;
+
+    /**
+     * Injection du Repository
+     */
+    public function __construct(TaskRepository $taskRepository)
+    {
+        $this->taskRepository = $taskRepository;
+    }
+
+    /**
+     * Afficher la liste des tâches d'un projet
+     */
     public function index(Project $project): JsonResponse
     {
         if ($project->user_id !== auth()->id()) {
-            return response()->json(['message' => 'Unauthorized'], 403);
+            return response()->json(['message' => 'Non autorisé.'], 403);
         }
-        
-        $tasks = $project->tasks()->with('estimations')->get();
-        return response()->json($tasks);
+
+        $tasks = $this->taskRepository->findByProjectId($project->id);
+
+        return response()->json([
+            'success' => true,
+            'data' => $tasks
+        ], 200);
     }
 
-    // Crée une nouvelle tâche
+    /**
+     * Créer une nouvelle tâche dans un projet
+     */
     public function store(Request $request, Project $project): JsonResponse
     {
         if ($project->user_id !== auth()->id()) {
-            return response()->json(['message' => 'Unauthorized'], 403);
+            return response()->json(['message' => 'Non autorisé.'], 403);
         }
-        
-        $request->validate([
-            'name' => 'required|string|max:100',
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'type' => 'nullable|string|max:50',
-            'complexity' => 'nullable|string|max:50',
-            'size' => 'nullable|integer',
-            'status' => 'required|in:a_faire,en_cours,terminee',
-            'transactions' => 'nullable|integer',
-            'entities' => 'nullable|integer',
-            'team_exp' => 'nullable|integer|min:1|max:10',
-            'manager_exp' => 'nullable|integer|min:1|max:10',
+            'status' => 'nullable|in:todo,in_progress,done,cancelled',
+            'estimated_hours' => 'nullable|numeric|min:0',
+            'actual_hours' => 'nullable|numeric|min:0',
         ]);
 
-        $task = $project->tasks()->create($request->all());
+        $validated['status'] = $validated['status'] ?? 'todo';
+
+        $task = $this->taskRepository->create($project, $validated);
 
         return response()->json([
-            'message' => 'Task created successfully',
-            'task' => $task,
+            'success' => true,
+            'message' => 'Tâche créée avec succès.',
+            'data' => $task
         ], 201);
     }
 
-    // Affiche une tâche spécifique
+    /**
+     * Afficher les détails d'une tâche
+     */
     public function show(Project $project, Task $task): JsonResponse
     {
         if ($project->user_id !== auth()->id()) {
-            return response()->json(['message' => 'Unauthorized'], 403);
+            return response()->json(['message' => 'Non autorisé.'], 403);
         }
-        
-        $task->load('estimations');
-        return response()->json($task);
+
+        if ($task->project_id !== $project->id) {
+            return response()->json(['message' => 'Tâche non trouvée dans ce projet.'], 404);
+        }
+
+        $task = $this->taskRepository->findById($task->id);
+
+        return response()->json([
+            'success' => true,
+            'data' => $task
+        ], 200);
     }
 
-    // Met à jour une tâche
+    /**
+     * Mettre à jour une tâche
+     */
     public function update(Request $request, Project $project, Task $task): JsonResponse
     {
         if ($project->user_id !== auth()->id()) {
-            return response()->json(['message' => 'Unauthorized'], 403);
+            return response()->json(['message' => 'Non autorisé.'], 403);
         }
-        
-        $request->validate([
-            'name' => 'sometimes|required|string|max:100',
+
+        if ($task->project_id !== $project->id) {
+            return response()->json(['message' => 'Tâche non trouvée dans ce projet.'], 404);
+        }
+
+        $validated = $request->validate([
+            'title' => 'sometimes|string|max:255',
             'description' => 'nullable|string',
-            'type' => 'nullable|string|max:50',
-            'complexity' => 'nullable|string|max:50',
-            'size' => 'nullable|integer',
-            'status' => 'sometimes|required|in:a_faire,en_cours,terminee',
-            'transactions' => 'nullable|integer',
-            'entities' => 'nullable|integer',
-            'team_exp' => 'nullable|integer|min:1|max:10',
-            'manager_exp' => 'nullable|integer|min:1|max:10',
+            'status' => 'nullable|in:todo,in_progress,done,cancelled',
+            'estimated_hours' => 'nullable|numeric|min:0',
+            'actual_hours' => 'nullable|numeric|min:0',
         ]);
 
-        $task->update($request->all());
+        $task = $this->taskRepository->update($task, $validated);
 
         return response()->json([
-            'message' => 'Task updated successfully',
-            'task' => $task,
-        ]);
+            'success' => true,
+            'message' => 'Tâche mise à jour avec succès.',
+            'data' => $task
+        ], 200);
     }
 
-    // Supprime une tâche
+    /**
+     * Supprimer une tâche
+     */
     public function destroy(Project $project, Task $task): JsonResponse
     {
         if ($project->user_id !== auth()->id()) {
-            return response()->json(['message' => 'Unauthorized'], 403);
+            return response()->json(['message' => 'Non autorisé.'], 403);
         }
-        
-        $task->delete();
+
+        if ($task->project_id !== $project->id) {
+            return response()->json(['message' => 'Tâche non trouvée dans ce projet.'], 404);
+        }
+
+        $this->taskRepository->delete($task);
 
         return response()->json([
-            'message' => 'Task deleted successfully',
-        ]);
+            'success' => true,
+            'message' => 'Tâche supprimée avec succès.'
+        ], 200);
     }
 }
