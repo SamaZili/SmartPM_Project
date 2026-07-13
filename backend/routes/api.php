@@ -7,6 +7,8 @@ use App\Http\Controllers\Auth\SignupController;
 use App\Http\Controllers\Auth\ForgetPasswordController;
 use App\Http\Controllers\Api\ProjectController;
 use App\Http\Controllers\Api\TaskController;
+use App\Http\Controllers\Api\StatsController; // <-- Ajoute ce use en haut du fichier
+
 
 // Routes d'authentification (email/password)
 Route::prefix('auth')->group(function () {
@@ -18,7 +20,9 @@ Route::prefix('auth')->group(function () {
 // Routes protégées
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [LoginController::class, 'logout']);
+    Route::get('/projects/{project}/stats', [App\Http\Controllers\Api\StatsController::class, 'projectStats']);
     Route::apiResource('projects', ProjectController::class);
     Route::apiResource('projects.tasks', TaskController::class)->shallow();
     Route::post('projects/{project}/tasks/{task}/estimate', [TaskController::class, 'estimate']);
+    Route::get('/stats/dashboard', [StatsController::class, 'getDashboardStats']);
 });

@@ -3,47 +3,67 @@ import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import ProjectModal from '../components/ProjectModal';
 import api from '../services/api';
+import { motion } from 'framer-motion';
 
 function Projects() {
   const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all');
-  const [showProjectModal, setShowProjectModal] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+  const [editingProject, setEditingProject] = useState(null);
+  const [filterStatus, setFilterStatus] = useState('all');
 
-  useEffect(() => {
-    loadProjects();
-  }, []);
+  useEffect(() => { loadProjects(); }, []);
 
   const loadProjects = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await api.get('/projects', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setProjects(response.data.data || []);
+      const response = await api.get('/projects', { headers: { Authorization: `Bearer ${token}` } });
+      setProjects(response.data.data);
     } catch (err) {
-      console.error('Erreur chargement projets:', err);
+      console.error('Erreur:', err);
     } finally {
       setLoading(false);
     }
   };
 
-  const filteredProjects = filter === 'all' 
+  const handleDelete = async (projectId) => {
+    if (!window.confirm('Supprimer ce projet ?')) return;
+    try {
+      const token = localStorage.getItem('token');
+      await api.delete(`/projects/${projectId}`, { headers: { Authorization: `Bearer ${token}` } });
+      loadProjects();
+    } catch (err) {
+      alert('Erreur lors de la suppression');
+    }
+  };
+
+  const filteredProjects = filterStatus === 'all' 
     ? projects 
-    : projects.filter(p => p.status === filter);
+    : projects.filter(p => p.status === filterStatus);
+
+  if (loading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center py-20">
+          <div className="animate-spin rounded-full h-12 w-12 border-4 border-violet-600 border-t-transparent"></div>
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
+      <div className="space-y-8">
+        {/* Header */}
+        <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-3xl font-bold text-gray-800 mb-2">Liste des Projets</h1>
-            <p className="text-gray-600">Gérez l'ensemble de vos projets et suivez leur avancement</p>
+            <h1 className="text-4xl font-bold gradient-text mb-2">Liste des Projets</h1>
+            <p className="text-gray-400">Gérez l'ensemble de vos projets et suivez leur avancement</p>
           </div>
           <button
-            onClick={() => setShowProjectModal(true)}
-            className="bg-gradient-to-r from-blue-600 to-cyan-600 text-white px-6 py-3 rounded-lg hover:from-blue-700 hover:to-cyan-700 transition shadow-md flex items-center gap-2"
+            onClick={() => { setEditingProject(null); setShowModal(true); }}
+            className="btn-primary flex items-center gap-2"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -51,118 +71,106 @@ function Projects() {
             Nouveau Projet
           </button>
         </div>
-      </div>
 
-      {/* Filtres */}
-      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-200 mb-6">
-        <div className="flex gap-4 flex-wrap">
-          <button
-            onClick={() => setFilter('all')}
-            className={`px-4 py-2 rounded-lg font-medium transition ${
-              filter === 'all' ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-100'
-            }`}
-          >
-            Tous ({projects.length})
-          </button>
-          <button
-            onClick={() => setFilter('en_cours')}
-            className={`px-4 py-2 rounded-lg font-medium transition ${
-              filter === 'en_cours' ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-100'
-            }`}
-          >
-            En cours ({projects.filter(p => p.status === 'en_cours').length})
-          </button>
-          <button
-            onClick={() => setFilter('termine')}
-            className={`px-4 py-2 rounded-lg font-medium transition ${
-              filter === 'termine' ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-100'
-            }`}
-          >
-            Terminés ({projects.filter(p => p.status === 'termine').length})
-          </button>
+        {/* Filtres */}
+        <div className="glass-card p-6">
+          <div className="flex gap-3 flex-wrap">
+            {[
+              { key: 'all', label: 'Tous', count: projects.length, color: 'violet' },
+              { key: 'en_cours', label: 'En cours', count: projects.filter(p => p.status === 'en_cours').length, color: 'blue' },
+              { key: 'termine', label: 'Terminés', count: projects.filter(p => p.status === 'termine').length, color: 'emerald' },
+            ].map((filter) => (
+              <button
+                key={filter.key}
+                onClick={() => setFilterStatus(filter.key)}
+                className={`px-6 py-3 rounded-xl font-medium transition-all ${
+                  filterStatus === filter.key
+                    ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-lg shadow-violet-500/30'
+                    : 'bg-white/50 text-gray-700 hover:bg-white/80'
+                }`}
+              >
+                {filter.label} ({filter.count})
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
 
-      {/* Tableau des projets */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        {loading ? (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-            <p className="text-gray-600 mt-4">Chargement des projets...</p>
+        {/* Table */}
+        {filteredProjects.length === 0 ? (
+          <div className="glass-card p-12 text-center">
+            <div className="bg-gradient-to-br from-violet-100 to-indigo-100 rounded-full w-24 h-24 flex items-center justify-center mx-auto mb-6">
+              <svg className="w-12 h-12 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z" />
+              </svg>
+            </div>
+            <p className="text-gray-600 mb-6 text-xl">Aucun projet trouvé</p>
+            <button onClick={() => setShowModal(true)} className="btn-primary">
+              Créer votre premier projet
+            </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nom du Projet</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Description</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tâches</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Complexité</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Statut</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {filteredProjects.map((project) => (
-                  <tr key={project.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4">
-                      <div className="font-medium text-gray-900">{project.name}</div>
-                      <div className="text-sm text-gray-500">
-                        {new Date(project.created_at).toLocaleDateString('fr-FR')}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-gray-600 max-w-xs truncate">
-                      {project.description || '-'}
-                    </td>
-                    <td className="px-6 py-4 text-gray-600">
-                      {project.tasks?.length || 0}
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-gray-600">Moyenne</span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                        project.status === 'termine' ? 'bg-green-100 text-green-700' :
-                        project.status === 'en_cours' ? 'bg-blue-100 text-blue-700' :
-                        'bg-gray-100 text-gray-700'
-                      }`}>
-                        {project.status === 'termine' ? 'Terminé' :
-                         project.status === 'en_cours' ? 'En cours' :
-                         'En attente'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => navigate(`/projects/${project.id}`)}
-                          className="text-blue-600 hover:text-blue-700 font-medium"
-                        >
-                          Voir
-                        </button>
-                        <button className="text-gray-600 hover:text-gray-700 font-medium">
-                          Modifier
-                        </button>
-                      </div>
-                    </td>
+          <div className="glass-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gradient-to-r from-violet-50 to-indigo-50 border-b border-gray-200">
+                  <tr>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">NOM DU PROJET</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">DESCRIPTION</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">TÂCHES</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">STATUT</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">ACTIONS</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            {filteredProjects.length === 0 && (
-              <div className="text-center py-12 text-gray-500">
-                Aucun projet trouvé
-              </div>
-            )}
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {filteredProjects.map((project, index) => (
+                    <motion.tr
+                      key={project.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: index * 0.05 }}
+                      className="hover:bg-gray-50 transition-colors"
+                    >
+                      <td className="px-6 py-4">
+                        <div>
+                          <p className="font-semibold text-gray-800">{project.name}</p>
+                          <p className="text-sm text-gray-500">{new Date(project.created_at).toLocaleDateString('fr-FR')}</p>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-gray-600 text-sm">{project.description || '-'}</td>
+                      <td className="px-6 py-4 text-gray-600">{project.tasks?.length || 0}</td>
+                      <td className="px-6 py-4">
+                        {project.status === 'termine' 
+                          ? <span className="badge-success">✓ Terminé</span>
+                          : <span className="badge-info">↻ En cours</span>
+                        }
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex gap-2">
+                          <button onClick={() => navigate(`/projects/${project.id}`)} className="text-violet-600 hover:text-violet-700 font-medium text-sm">
+                            Voir
+                          </button>
+                          <button onClick={() => { setEditingProject(project); setShowModal(true); }} className="text-indigo-600 hover:text-indigo-700 font-medium text-sm">
+                            Modifier
+                          </button>
+                          <button onClick={() => handleDelete(project.id)} className="text-rose-600 hover:text-rose-700 font-medium text-sm">
+                            Supprimer
+                          </button>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>
 
-      {/* Modal de création de projet */}
       <ProjectModal
-        isOpen={showProjectModal}
-        onClose={() => setShowProjectModal(false)}
-        onSuccess={loadProjects}
+        isOpen={showModal}
+        onClose={() => { setShowModal(false); setEditingProject(null); }}
+        onSuccess={() => { setShowModal(false); setEditingProject(null); loadProjects(); }}
+        project={editingProject}
       />
     </Layout>
   );

@@ -1,26 +1,20 @@
-# --- Backend Laravel ---
-backend/vendor/
-backend/node_modules/
-backend/.env
-backend/storage/*.key
-backend/storage/framework/cache/*
-backend/storage/framework/sessions/*
-backend/storage/framework/views/*
-backend/storage/logs/*.log
-backend/bootstrap/cache/*.php
-
-# --- Frontend React ---
-frontend/node_modules/
-frontend/dist/
-frontend/.env
-
-# --- AI Service Python ---
+﻿# Python
 ai-service/venv/
 ai-service/__pycache__/
-ai-service/*.pyc
-ai-service/.env
+*.pyc
 
-# --- Système ---
+# Node
+frontend/node_modules/
+
+# PHP
+backend/vendor/
+backend/storage/logs/
+
+# Environment
+.env
+.env.local
+
+# OS
 .DS_Store
 Thumbs.db
-*.log
+desktop.ini
